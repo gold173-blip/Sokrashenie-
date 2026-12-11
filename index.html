@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>КраткоСкан — Умное сокращение</title>
+    <script src="https://telegram.org"></script>
+    <style>
+        :root {
+            --bg-color: var(--tg-theme-bg-color, #f4f4f9);
+            --secondary-bg: var(--tg-theme-secondary-bg-color, #ffffff);
+            --text-color: var(--tg-theme-text-color, #1c1c1e);
+            --hint-color: var(--tg-theme-hint-color, #8e8e93);
+            --button-color: var(--tg-theme-button-color, #2481cc);
+            --button-text: var(--tg-theme-button-text-color, #ffffff);
+            --border-radius: 16px;
+        }
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            padding: 16px 16px 40px;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+        .header h1 { font-size: 22px; font-weight: 700; }
+        .badge {
+            background: rgba(36, 129, 204, 0.15);
+            color: var(--button-color);
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .card {
+            background-color: var(--secondary-bg);
+            border-radius: var(--border-radius);
+            padding: 16px;
+            margin-bottom: 16px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
+        }
+        textarea {
+            width: 100%;
+            height: 130px;
+            border: none;
+            background: transparent;
+            color: var(--text-color);
+            font-size: 15px;
+            line-height: 1.4;
+            resize: none;
+            outline: none;
+        }
+        textarea::placeholder { color: var(--hint-color); }
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid rgba(142, 142, 147, 0.15);
+        }
+        .char-count { font-size: 12px; color: var(--hint-color); }
+        .clear-btn { background: none; border: none; color: var(--hint-color); font-size: 13px; cursor: pointer; }
+        .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+        .mode-btn {
+            background-color: var(--secondary-bg);
+            color: var(--text-color);
+            border: 2px solid transparent;
+            border-radius: 12px;
+            padding: 10px 6px;
+            font-size: 13px;
+            font-weight: 500;
+            text-align: center;
+            cursor: pointer;
+        }
+        .mode-btn.active {
+            border-color: var(--button-color);
+            background-color: rgba(36, 129, 204, 0.08);
+            color: var(--button-color);
+            font-weight: 600;
+        }
+        .main-btn {
+            width: 100%;
+            background-color: var(--button-color);
+            color: var(--button-text);
+            border: none;
+            border-radius: 14px;
+            padding: 15px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 4px 14px rgba(36, 129, 204, 0.3);
+        }
+        .result-box { display: none; margin-top: 16px; }
+        .result-text { font-size: 15px; line-height: 1.5; white-space: pre-wrap; margin-bottom: 14px; }
+        .action-row { display: flex; gap: 10px; }
+        .action-btn {
+            flex: 1;
+            padding: 10px;
+            border-radius: 10px;
+            border: 1px solid rgba(142, 142, 147, 0.25);
+            background: transparent;
+            color: var(--text-color);
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+        }
+        .action-btn.primary { background: rgba(36, 129, 204, 0.12); color: var(--button-color); border: none; }
+        .history-section { margin-top: 28px; }
+        .history-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        .history-header h2 { font-size: 17px; font-weight: 600; }
+        .history-item { background-color: var(--secondary-bg); border-radius: 14px; padding: 14px; margin-bottom: 10px; cursor: pointer; }
+        .history-meta { display: flex; justify-content: space-between; font-size: 11px; color: var(--hint-color); margin-bottom: 6px; }
+        .history-preview { font-size: 14px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+        .empty-history { text-align: center; color: var(--hint-color); font-size: 14px; padding: 20px 0; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>КраткоСкан</h1>
+        <span class="badge">AI Конспект</span>
+    </div>
+
+    <div class="card">
+        <textarea id="inputText" placeholder="Вставьте сюда длинный текст, статью или конспект..."></textarea>
+        <div class="controls">
+            <span class="char-count" id="charCount">0 символов</span>
+            <button class="clear-btn" onclick="clearInput()">Очистить</button>
+        </div>
+    </div>
+
+    <div class="modes">
+        <div class="mode-btn active" data-mode="bullets" onclick="selectMode(this)">📌 Тезисы</div>
+        <div class="mode-btn" data-mode="short" onclick="selectMode(this)">⚡ 1-2 фразы</div>
+        <div class="mode-btn" data-mode="essence" onclick="selectMode(this)">🧠 Главная суть</div>
+    </div>
+
+    <button class="main-btn" id="summarizeBtn" onclick="processText()">✨ Сократить текст</button>
+
+    <div class="card result-box" id="resultBox">
+        <div class="result-text" id="resultText"></div>
+        <div class="action-row">
+            <button class="action-btn" onclick="copyResult()">📋 Копировать</button>
+            <button class="action-btn primary" onclick="sendToChat()">✈️ В чат бота</button>
+        </div>
+    </div>
+
+    <div class="history-section">
+        <div class="history-header">
+            <h2>История сокращений</h2>
+            <button class="clear-btn" onclick="clearHistory()">Удалить всё</button>
+        </div>
+        <div id="historyList"></div>
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+        tg.ready();
+
+        let currentMode = 'bullets';
+        const inputEl = document.getElementById('inputText');
+        const charCountEl = document.getElementById('charCount');
+
+        inputEl.addEventListener('input', () => {
+            charCountEl.textContent = `${inputEl.value.length} символов`;
+        });
+
+        function clearInput() {
+            inputEl.value = '';
+            charCountEl.textContent = '0 символов';
+            document.getElementById('resultBox').style.display = 'none';
+        }
+
+        function selectMode(el) {
+            document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+            el.classList.add('active');
+            currentMode = el.dataset.mode;
+        }
+
+        function smartSummarize(text, mode) {
+            const cleanText = text.replace(/\s+/g, ' ').trim();
+            const sentences = cleanText.match(/[^.!?]+[.!?]+/g) || [cleanText];
+            if (sentences.length <= 1) return cleanText;
+
+            const stopWords = new Set(['и', 'в', 'во', 'не', 'что', 'он', 'на', 'я', 'с', 'со', 'как', 'а', 'то', 'все', 'она', 'так', 'его', 'но', 'да', 'ты', 'к', 'у', 'же', 'вы', 'за', 'бы', 'по', 'только', 'ее', 'мне', 'было', 'вот', 'от', 'меня', 'еще', 'нет', 'о', 'из', 'ему', 'теперь', 'когда', 'даже', 'ну', 'вдруг', 'ли', 'если', 'уже', 'или', 'ни', 'быть', 'был', 'него', 'до', 'вас', 'нибудь', 'опять', 'уж', 'вам', 'ведь', 'там', 'потом', 'себя', 'ничего', 'ей', 'может', 'они', 'тут', 'где', 'есть', 'надо', 'ней', 'для', 'мы', 'тебя', 'их', 'чем', 'была', 'сам', 'чтоб', 'без', 'будто', 'чего', 'раз', 'тоже', 'себе', 'под', 'будет', 'ж', 'тогда', 'кто', 'этот', 'того', 'потому', 'этого', 'какой', 'совсем', 'ним', 'здесь', 'этом', 'один', 'почти', 'мой', 'тем', 'чтобы', 'нее', 'сейчас', 'были', 'куда', 'зачем', 'всех', 'никогда', 'можно', 'при', 'наконец', 'два', 'об', 'другой', 'хоть', 'после', 'над', 'больше', 'тот', 'через', 'эти', 'нас', 'про', 'всего', 'них', 'какая', 'много', 'разве', 'три', 'эту', 'моя', 'впрочем', 'хорошо', 'свою', 'этой', 'перед', 'иногда', 'лучше', 'чуть', 'том', 'нельзя', 'такой', 'им', 'более', 'всегда', 'конечно', 'всю', 'между']);
+
+            const wordFreq = {};
+            const words = cleanText.toLowerCase().replace(/[^а-яa-z0-9\s]/g, '').split(/\s+/);
+            words.forEach(w => {
+                if (w.length > 3 && !stopWords.has(w)) {
+                    wordFreq[w] = (wordFreq[w] || 0) + 1;
+                }
+            });
+
+            const scored = sentences.map((s, idx) => {
+                const sWords = s.toLowerCase().replace(/[^а-яa-z0-9\s]/g, '').split(/\s+/);
+                let score = 0;
+                sWords.forEach(w => { if (wordFreq[w]) score += wordFreq[w]; });
+                if (idx === 0) score *= 1.3;
+                if (idx === sentences.length - 1) score *= 1.1;
+                return { text: s.trim(), score: score / Math.max(sWords.length, 1), idx };
+            });
+
+            scored.sort((a, b) => b.score - a.score);
+
+            if (mode === 'short') {
+                return scored.slice(0, 2).sort((a, b) => a.idx - b.idx).map(i => i.text).join(' ');
+            } else if (mode === 'essence') {
+                return scored[0].text;
